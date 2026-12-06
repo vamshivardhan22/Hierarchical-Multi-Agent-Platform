@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stratagem — Hierarchical Multi-Agent Platform</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --panel-alt: #18233f;
+      --border: #263459;
+      --text: #e6ecf8;
+      --muted: #93a4c7;
+      --accent: #5b8cff;
+      --accent-2: #2dd4bf;
+      --warn: #f59e0b;
+      --danger: #f43f5e;
+      --ok: #10b981;
+      --mono: "Cascadia Code", "Fira Code", Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #162140 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; font-weight: 800; color: #071021;
+    }
+    .brand h1 { font-size: 16px; margin: 0; letter-spacing: 0.2px; }
+    .brand p { font-size: 12px; margin: 2px 0 0; color: var(--muted); }
+    .status-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 12px; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+    }
+    .pill strong { color: var(--text); }
+    .pill.ok { border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    button {
+      cursor: pointer; border: none; border-radius: 8px;
+      font-family: inherit; font-weight: 600; transition: 0.15s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #3b6ef5);
+      color: white; padding: 10px 18px; font-size: 13px;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--panel-alt); color: var(--text);
+      border: 1px solid var(--border); padding: 7px 12px; font-size: 12px;
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+    main { max-width: 1440px; margin: 0 auto; padding: 20px 24px 48px; display: grid; gap: 18px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 18px;
+    }
+    .card-title {
+      font-size: 13px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.6px; color: var(--muted); margin: 0 0 12px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .launcher-grid {
+      display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start;
+    }
+    textarea, input, select {
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; font-family: inherit; font-size: 13px;
+    }
+    textarea { width: 100%; min-height: 76px; resize: vertical; }
+    .controls-row {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px;
+    }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip {
+      background: var(--panel-alt); border: 1px solid var(--border); color: var(--muted);
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
+    @media (max-width: 1024px) { .grid-2, .launcher-grid { grid-template-columns: 1fr; } }
+    .waves-wrap { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
+    .wave-col {
+      min-width: 230px; flex: 1; background: var(--bg);
+      border: 1px dashed var(--border); border-radius: 10px; padding: 10px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .wave-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .task-node {
+      background: var(--panel-alt); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; cursor: pointer; transition: 0.15s;
+    }
+    .task-node:hover, .task-node.active { border-color: var(--accent); }
+    .task-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .role-badge {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      padding: 2px 7px; border-radius: 5px; background: rgba(91, 140, 255, 0.18); color: #93c5fd;
+    }
+    .status-badge {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      padding: 2px 7px; border-radius: 5px;
+    }
+    .st-pending { background: #1e293b; color: #94a3b8; }
+    .st-running, .st-evaluating { background: rgba(91, 140, 255, 0.2); color: #93c5fd; }
+    .st-debugging { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .st-completed { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .st-failed { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+    .task-title { font-size: 13px; font-weight: 600; margin: 0 0 4px; }
+    .task-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+    .bus-feed {
+      max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    }
+    .bus-item {
+      background: var(--bg); border-left: 3px solid var(--accent);
+      border-radius: 6px; padding: 8px 10px; font-size: 12px;
+    }
+    .bus-item.ESCALATE, .bus-item.CRITIQUE { border-left-color: var(--warn); }
+    .bus-item.DEBUG_PATCH { border-left-color: var(--accent-2); }
+    .bus-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+    pre {
+      background: #070b16; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; overflow-x: auto; font-family: var(--mono); font-size: 12px;
+      line-height: 1.45; margin: 8px 0; white-space: pre-wrap;
+    }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .metric-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px;
+    }
+    .metric-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .metric-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; }
+    .tab-btn {
+      background: transparent; color: var(--muted); padding: 6px 12px;
+      border-radius: 6px; font-size: 12px;
+    }
+    .tab-btn.active { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); }
+    .hidden { display: none; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <h1>Stratagem — Hierarchical Multi-Agent Platform</h1>
+        <p>DAG Planning • Specialized Agents • Self-Debugging • Evaluation Gate • Redis Memory</p>
+      </div>
+    </div>
+    <div class="status-bar">
+      <span class="pill ok" id="health-pill">Connecting...</span>
+      <span class="pill" id="providers-pill">Providers: -</span>
+      <button class="btn-secondary" onclick="runBenchmark()">Run Eval Benchmark</button>
+      <button class="btn-secondary" onclick="refreshTelemetry()">Refresh Telemetry</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Prompt Launcher -->
+    <section class="card">
+      <div class="card-title">
+        <span>Orchestrator Command Center</span>
+        <span id="run-id-badge" style="font-family:var(--mono); color:var(--accent-2);"></span>
+      </div>
+      <div class="launcher-grid">
+        <div>
+          <textarea id="prompt-input" placeholder="Describe a task to decompose across specialized AI agents..."></textarea>
+          <div class="controls-row">
+            <label style="font-size:12px; color:var(--muted);">Session ID:
+              <input id="session-input" value="demo-session" style="width:150px; margin-left:4px;" />
+            </label>
+            <label style="font-size:12px; color:var(--muted);">Provider:
+              <select id="provider-select" style="margin-left:4px;">
+                <option value="auto">Auto</option>
+                <option value="local">Local Deterministic</option>
+                <option value="gemini">Gemini</option>
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic</option>
+              </select>
+            </label>
+            <label style="font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px;">
+              <input type="checkbox" id="sim-bug" checked />
+              Demonstrate Self-Debug Recovery
+            </label>
+          </div>
+          <div class="presets">
+            <span class="chip" onclick="setPreset('Implement a Token Bucket rate limiter in Python with boundary tests')">Token Bucket Rate Limiter</span>
+            <span class="chip" onclick="setPreset('Build an O(1) LRU cache with TTL expiration in Python and verify edge cases')">TTL LRU Cache</span>
+            <span class="chip" onclick="setPreset('Write a Python interval merger handling empty and overlapping ranges')">Interval Merger</span>
+            <span class="chip" onclick="setPreset('Design a fault-tolerant distributed webhook delivery architecture with Redis')">Distributed Webhook Architecture</span>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn-primary" id="launch-btn" onclick="launchRun()">Launch Multi-Agent Run</button>
+          <button class="btn-secondary" onclick="clearSession()">Clear Session Memory</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary Metrics -->
+    <section class="metrics-grid" id="run-metrics">
+      <div class="metric-box"><div class="metric-lbl">Run Status</div><div class="metric-val" id="m-status">IDLE</div></div>
+      <div class="metric-box"><div class="metric-lbl">Overall Eval Score</div><div class="metric-val" id="m-score">-</div></div>
+      <div class="metric-box"><div class="metric-lbl">Self-Debug Repairs</div><div class="metric-val" id="m-debugs">0</div></div>
+      <div class="metric-box"><div class="metric-lbl">Total Latency</div><div class="metric-val" id="m-latency">-</div></div>
+      <div class="metric-box"><div class="metric-lbl">Est. Tokens</div><div class="metric-val" id="m-tokens">0</div></div>
+    </section>
+
+    <!-- DAG + Live Message Bus -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Hierarchical Task DAG (Topological Waves)</span>
+          <span id="dag-strategy" style="font-size:11px; text-transform:none; color:var(--accent-2);"></span>
+        </div>
+        <div class="waves-wrap" id="dag-waves">
+          <div style="color:var(--muted); font-size:13px;">Launch a run to view live task decomposition and parallel waves.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>A2A Message Bus (Live SSE Stream)</span>
+          <span id="bus-count" style="font-size:11px;">0 messages</span>
+        </div>
+        <div class="bus-feed" id="bus-feed">
+          <div style="color:var(--muted); font-size:13px;">Waiting for agent communication events...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Detailed Inspector Tabs -->
+    <section class="card">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('tab-output', this)">Verified Output</button>
+        <button class="tab-btn" onclick="showTab('tab-debug', this)">Self-Debugging & Sandbox Trace</button>
+        <button class="tab-btn" onclick="showTab('tab-memory', this)">Redis Conversational & Episodic Memory</button>
+        <button class="tab-btn" onclick="showTab('tab-telemetry', this)">Agent Telemetry & Circuit Breakers</button>
+      </div>
+
+      <div id="tab-output">
+        <pre id="final-output">No run executed yet.</pre>
+      </div>
+
+      <div id="tab-debug" class="hidden">
+        <div id="debug-inspector" style="color:var(--muted); font-size:13px;">Select a task node or execute a coding run to inspect sandbox tracebacks and automated patches.</div>
+      </div>
+
+      <div id="tab-memory" class="hidden">
+        <div class="grid-2">
+          <div>
+            <h4 style="margin:0 0 8px;">Session Conversational Turns (Redis)</h4>
+            <pre id="session-turns-box">[]</pre>
+            <h4 style="margin:12px 0 8px;">Episodic Lessons Learned</h4>
+            <pre id="lessons-box">[]</pre>
+          </div>
+          <div>
+            <h4 style="margin:0 0 8px;">Active Redis Keys</h4>
+            <table>
+              <thead><tr><th>Key</th><th>Type</th><th>Size</th><th>TTL</th></tr></thead>
+              <tbody id="redis-keys-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-telemetry" class="hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Agent Role</th><th>Total</th><th>Succeeded</th><th>1st Pass</th>
+              <th>Self-Debug Recoveries</th><th>Avg Score</th><th>Avg Latency (ms)</th><th>Circuit</th>
+            </tr>
+          </thead>
+          <tbody id="telemetry-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentRun = null;
+    let activeStream = null;
+    let selectedTaskId = null;
+
+    function setPreset(text) {
+      document.getElementById('prompt-input').value = text;
+    }
+
+    function showTab(tabId, btn) {
+      for (const el of document.querySelectorAll('[id^="tab-"]')) el.classList.add('hidden');
+      for (const b of document.querySelectorAll('.tab-btn')) b.classList.remove('active');
+      document.getElementById(tabId).classList.remove('hidden');
+      btn.classList.add('active');
+      if (tabId === 'tab-memory') refreshMemory();
+      if (tabId === 'tab-telemetry') refreshTelemetry();
+    }
+
+    async function refreshHealth() {
+      const res = await fetch('/api/v1/health');
+      const data = await res.json();
+      document.getElementById('health-pill').innerHTML = `Memory: <strong>${data.memory_backend}</strong>`;
+      document.getElementById('providers-pill').innerHTML = `Providers: <strong>${data.available_providers.join(', ')}</strong>`;
+    }
+
+    async function launchRun() {
+      const prompt = document.getElementById('prompt-input').value.trim();
+      if (!prompt) return alert('Please enter a prompt.');
+      const sessionId = document.getElementById('session-input').value.trim() || 'demo-session';
+      const provider = document.getElementById('provider-select').value;
+      const simulateBug = document.getElementById('sim-bug').checked;
+
+      const btn = document.getElementById('launch-btn');
+      btn.disabled = true;
+      document.getElementById('bus-feed').innerHTML = '';
+      document.getElementById('m-status').textContent = 'QUEUED';
+
+      if (activeStream) { activeStream.close(); activeStream = null; }
+
+      try {
+        const res = await fetch('/api/v1/runs?background=true', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt,
+            session_id: sessionId,
+            provider,
+            simulate_initial_bug: simulateBug,
+          }),
+        });
+        const created = await res.json();
+        document.getElementById('run-id-badge').textContent = `run:${created.run_id}`;
+
+        activeStream = new EventSource(created.stream_url);
+        activeStream.addEventListener('agent_message', (ev) => {
+          appendBusMessage(JSON.parse(ev.data));
+        });
+        activeStream.addEventListener('plan_ready', () => loadRun(created.run_id));
+        activeStream.addEventListener('task_updated', () => loadRun(created.run_id));
+        activeStream.addEventListener('run_completed', async () => {
+          activeStream.close();
+          await loadRun(created.run_id);
+          await refreshMemory();
+          await refreshTelemetry();
+          btn.disabled = false;
+        });
+        activeStream.addEventListener('run_failed', async () => {
+          activeStream.close();
+          await loadRun(created.run_id);
+          btn.disabled = false;
+        });
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false;
+      }
+    }
+
+    async function loadRun(runId) {
+      const res = await fetch(`/api/v1/runs/${runId}`);
+      if (!res.ok) return;
+      currentRun = await res.json();
+      renderRun(currentRun);
+    }
+
+    function renderRun(run) {
+      document.getElementById('m-status').textContent = run.status.toUpperCase();
+      document.getElementById('m-score').textContent = run.overall_score ? run.overall_score.toFixed(3) : '-';
+      document.getElementById('m-debugs').textContent = run.self_debug_count;
+      document.getElementById('m-latency').textContent = run.total_latency_ms ? `${run.total_latency_ms} ms` : '-';
+      document.getElementById('m-tokens').textContent = run.total_tokens;
+      document.getElementById('final-output').textContent = run.final_answer || 'Executing...';
+
+      if (run.task_graph) {
+        document.getElementById('dag-strategy').textContent = run.task_graph.strategy;
+        renderDag(run);
+      }
+      renderDebugInspector(run);
+    }
+
+    function renderDag(run) {
+      const container = document.getElementById('dag-waves');
+      const byWave = {};
+      for (const rec of Object.values(run.tasks || {})) {
+        const w = rec.wave_index || 0;
+        if (!byWave[w]) byWave[w] = [];
+        byWave[w].push(rec);
+      }
+      const waveIds = Object.keys(byWave).sort((a, b) => Number(a) - Number(b));
+      container.innerHTML = waveIds.map(w => `
+        <div class="wave-col">
+          <div class="wave-label">Wave ${Number(w) + 1}</div>
+          ${byWave[w].map(rec => {
+            const score = rec.evaluation ? rec.evaluation.overall_score.toFixed(2) : '-';
+            const active = selectedTaskId === rec.node.id ? 'active' : '';
+            return `
+              <div class="task-node ${active}" onclick="selectTask('${rec.node.id}')">
+                <div class="task-head">
+                  <span class="role-badge">${rec.node.agent_role}</span>
+                  <span class="status-badge st-${rec.status}">${rec.status}</span>
+                </div>
+                <div class="task-title">${rec.node.title}</div>
+                <div class="task-meta">
+                  <span>Score: ${score}</span>
+                  <span>Retries: ${rec.attempts}</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `).join('');
+    }
+
+    function selectTask(taskId) {
+      selectedTaskId = taskId;
+      if (currentRun) {
+        renderDag(currentRun);
+        renderDebugInspector(currentRun);
+      }
+    }
+
+    function renderDebugInspector(run) {
+      const box = document.getElementById('debug-inspector');
+      const records = Object.values(run.tasks || {});
+      const target = records.find(r => r.node.id === selectedTaskId)
+        || records.find(r => r.debug_history && r.debug_history.length > 0)
+        || records[0];
+
+      if (!target) return;
+      let html = `<h4 style="margin:0 0 6px; color:var(--text);">${target.node.title} (${target.node.agent_role})</h4>`;
+      if (target.evaluation) {
+        const e = target.evaluation;
+        html += `<p style="font-size:12px; color:var(--muted);">Eval Score: <strong>${e.overall_score}</strong> | Correctness: ${e.correctness} | Completeness: ${e.completeness} | Groundedness: ${e.groundedness} — ${e.critique}</p>`;
+      }
+      if (target.debug_history && target.debug_history.length > 0) {
+        for (const d of target.debug_history) {
+          html += `
+            <div style="margin-top:10px; border:1px solid var(--border); border-radius:8px; padding:10px; background:var(--bg);">
+              <div><strong>Debug Attempt #${d.attempt} (${d.stage})</strong> — ${d.passed ? '<span style="color:#6ee7b7">REPAIRED & PASSED</span>' : '<span style="color:#fda4af">FAILED</span>'}</div>
+              <div style="font-size:12px; color:#fcd34d; margin-top:4px;">Diagnosis: ${d.diagnosis}</div>
+              <pre>${d.traceback || d.error_summary}</pre>
+            </div>
+          `;
+        }
+      } else {
+        html += `<p style="font-size:12px; color:var(--muted);">No errors triggered on this node.</p>`;
+      }
+      if (target.artifact && target.artifact.code) {
+        html += `<h5 style="margin:12px 0 4px;">Verified Code</h5><pre>${target.artifact.code}</pre>`;
+        if (target.artifact.stdout) html += `<h5 style="margin:8px 0 4px;">Sandbox Stdout</h5><pre>${target.artifact.stdout}</pre>`;
+      }
+      box.innerHTML = html;
+    }
+
+    function appendBusMessage(msg) {
+      const feed = document.getElementById('bus-feed');
+      const item = document.createElement('div');
+      item.className = `bus-item ${msg.performative}`;
+      item.innerHTML = `
+        <div class="bus-head">
+          <span><strong>${msg.sender}</strong> &rarr; <strong>${msg.receiver}</strong> [${msg.performative}]</span>
+          <span>${msg.task_id || 'global'}</span>
+        </div>
+        <div>${msg.summary}</div>
+      `;
+      feed.appendChild(item);
+      feed.scrollTop = feed.scrollHeight;
+      document.getElementById('bus-count').textContent = `${feed.children.length} messages`;
+    }
+
+    async function refreshMemory() {
+      const sessionId = document.getElementById('session-input').value.trim() || 'demo-session';
+      const [sessRes, lessonsRes, keysRes] = await Promise.all([
+        fetch(`/api/v1/sessions/${encodeURIComponent(sessionId)}`),
+        fetch('/api/v1/lessons'),
+        fetch('/api/v1/memory/keys'),
+      ]);
+      const sess = await sessRes.json();
+      const lessons = await lessonsRes.json();
+      const keys = await keysRes.json();
+      document.getElementById('session-turns-box').textContent = JSON.stringify(sess, null, 2);
+      document.getElementById('lessons-box').textContent = JSON.stringify(lessons, null, 2);
+      document.getElementById('redis-keys-body').innerHTML = keys.map(k =>
+        `<tr><td style="font-family:var(--mono)">${k.key}</td><td>${k.type}</td><td>${k.size}</td><td>${k.ttl}</td></tr>`
+      ).join('');
+    }
+
+    async function refreshTelemetry() {
+      const res = await fetch('/api/v1/agents');
+      const data = await res.json();
+      document.getElementById('telemetry-body').innerHTML = (data.telemetry || []).map(t => `
+        <tr>
+          <td><strong>${t.role}</strong></td>
+          <td>${t.total_tasks}</td>
+          <td>${t.succeeded}</td>
+          <td>${t.first_pass_successes}</td>
+          <td>${t.self_debug_recoveries}</td>
+          <td>${t.avg_score}</td>
+          <td>${t.avg_latency_ms}</td>
+          <td>${t.circuit_state}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function clearSession() {
+      const sessionId = document.getElementById('session-input').value.trim() || 'demo-session';
+      await fetch(`/api/v1/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+      await refreshMemory();
+    }
+
+    async function runBenchmark() {
+      document.getElementById('final-output').textContent = 'Running 3-scenario multi-agent evaluation benchmark...';
+      const res = await fetch('/api/v1/evals/benchmark', { method: 'POST' });
+      const report = await res.json();
+      document.getElementById('final-output').textContent = JSON.stringify(report, null, 2);
+      await refreshTelemetry();
+      await refreshMemory();
+    }
+
+    refreshHealth();
+    refreshTelemetry();
+    setPreset('Implement a Token Bucket rate limiter in Python with boundary tests');
+  </script>
+</body>
+</html>
